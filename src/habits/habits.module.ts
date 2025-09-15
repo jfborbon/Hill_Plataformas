@@ -1,9 +1,14 @@
+// src/habits/habits.module.ts
 import { Module } from '@nestjs/common';
-import { HabitsService } from './habits.service';
+import { MongooseModule } from '@nestjs/mongoose';
 import { HabitsController } from './habits.controller';
+import { HabitsService } from './habits.service';
+import { Habit, HabitSchema } from './habit.schema';
 
 @Module({
+  imports: [MongooseModule.forFeature([{ name: Habit.name, schema: HabitSchema }])],
+  controllers: [HabitsController],
   providers: [HabitsService],
-  controllers: [HabitsController]
+  exports: [HabitsService],
 })
 export class HabitsModule {}

@@ -1,20 +1,37 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { HabitsModule } from './habits/habits.module';
 import { NotificationsModule } from './notifications/notifications.module';
-import { RecommendationsModule } from './recommendations/recommendations.module';
 import { AchievementsModule } from './achievements/achievements.module';
+import { DashboardModule } from './dashboard/dashboard.module';
 import { AdminModule } from './admin/admin.module';
 import { SupportModule } from './support/support.module';
-import { DashboardModule } from './dashboard/dashboard.module';
+import { RecommendationsModule } from './recommendations/recommendations.module';
 
 @Module({
-  imports: [AuthModule, HabitsModule, NotificationsModule, RecommendationsModule, AchievementsModule, AdminModule, SupportModule, DashboardModule],
-  controllers: [AppController],
-  providers: [AppService],
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    MongooseModule.forRootAsync({
+      imports: [ConfigModule],
+      useFactory: async (configService: ConfigService) => {
+        const uri = configService.get<string>('MONGO_URI') || 'mongodb://localhost:27017/hill_dev';
+        return {
+          uri,
+        };
+      },
+      inject: [ConfigService],
+    }),
+    AuthModule,
+    HabitsModule,
+    NotificationsModule,
+    AchievementsModule,
+    DashboardModule,
+    AdminModule,
+    SupportModule,
+    RecommendationsModule,
+  ],
 })
 export class AppModule {}

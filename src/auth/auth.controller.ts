@@ -1,3 +1,4 @@
+// src/auth/auth.controller.ts
 import { Controller, Post, Body, HttpCode, Get } from '@nestjs/common';
 import { AuthService } from './auth.service';
 
@@ -5,16 +6,16 @@ import { AuthService } from './auth.service';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  @Post('login')
-  @HttpCode(200)
-  login(@Body() body: { username: string; password: string }) {
-    return this.authService.login(body.username, body.password);
-  }
-
   @Post('register')
   @HttpCode(201)
-  register(@Body() body: { username: string; password: string }) {
+  async register(@Body() body: { username: string; password: string }) {
     return this.authService.register(body.username, body.password);
+  }
+
+  @Post('login')
+  @HttpCode(200)
+  async login(@Body() body: { username: string; password: string }) {
+    return this.authService.login(body.username, body.password);
   }
 
   @Post('logout')
@@ -23,6 +24,7 @@ export class AuthController {
     return this.authService.logout(body.username);
   }
 
+  // GET /auth/users -> lista simple de usuarios (solo para pruebas/admin)
   @Get('users')
   getUsers() {
     return this.authService.getUsers();
