@@ -1,100 +1,118 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
-import { Habit } from './habit.interface';
-import { v4 as uuidv4 } from 'uuid';
+// src/habits/habits.service.ts
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { Db, ObjectId } from 'mongodb';
+import { DatabaseConnection } from '../connectDB';  // Asegúrate de que estás importando correctamente DatabaseConnection
 
 @Injectable()
 export class HabitsService {
-  private habits: Habit[] = [];
+  constructor(private dbConnection: DatabaseConnection) {}
 
   // Crear hábito
-  createHabit(userId: string, data: Partial<Habit>): Habit {
-    if (!data.name || !data.category || !data.frequencyType) {
-      throw new BadRequestException('Faltan campos obligatorios (name, category, frequencyType)');
+  async createHabit(userId: string, habitData: any) {
+    const db: Db = await this.dbConnection.connect();  // Conectamos con la base de datos
+    const habitsCollection = db.collection('habits');
+    const result = await habitsCollection.insertOne({ ...habitData, userId });
+    return { ...habitData, _id: result.insertedId };  // Devolvemos el documento insertado
+  }
+
+  // Obtener todos los hábitos de un usuario
+  async getAllHabits(userId: string) {
+    const db: Db = await this.dbConnection.connect();  // Conectamos con la base de datos
+    const habitsCollection = db.collection('habits');
+    return habitsCollection.find({ userId }).toArray();
+  }
+
+  // Obtener hábito por ID
+  async getHabitById(id: string) {
+    const db: Db = await this.dbConnection.connect();  // Conectamos con la base de datos
+    const habitsCollection = db.collection('habits');
+    const habit = await habitsCollection.findOne({ _id: new ObjectId(id) });
+    if (!habit) throw new NotFoundException('Hábito no encontrado');
+    return habit;
+  }
+
+  // Actualizar hábito
+  async updateHabit(id: string, updates: any) {
+    const db: Db = await this.dbConnection.connect();  // Conectamos con la base de datos
+    const habitsCollection = db.collection('habits');
+    const result = await habitsCollection.updateOne(
+      { _id: new ObjectId(id) }, 
+      { $set: updates }
+    );
+    if (result.matchedCount === 0) {
+      throw new NotFoundException('Hábito no encontrado');
     }
-
-    const newHabit: Habit = {
-      id: uuidv4(),
-      userId,
-      name: data.name!,
-      category: data.category as any,
-      frequencyType: data.frequencyType as any,
-      frequencyValue: data.frequencyValue ?? 1,
-      goal: data.goal ?? undefined,
-      unit: data.unit ?? undefined,
-      active: data.active ?? true,
-      reminders: data.reminders ?? [],
-      history: [],
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
-
-    this.habits.push(newHabit);
-    return newHabit;
+    return this.getHabitById(id);  // Retorna el hábito actualizado
   }
 
-  // Listar habitos de un usuario
-  getAllHabits(userId: string): Habit[] {
-    return this.habits.filter(h => h.userId === userId);
-  }
-
-  // Obtener por id
-  getHabitById(id: string): Habit {
-    const habit = this.habits.find(h => h.id === id);
-    if (!habit) throw new NotFoundException(`Hábito con id ${id} no encontrado`);
-    return habit;
-  }
-
-  // Actualizar
-  updateHabit(id: string, updates: Partial<Habit>): Habit {
-    const habit = this.getHabitById(id);
-    Object.assign(habit, updates, { updatedAt: new Date() });
-    return habit;
-  }
-
-  // Eliminar
-  deleteHabit(id: string): { deleted: boolean } {
-    const idx = this.habits.findIndex(h => h.id === id);
-    if (idx === -1) throw new NotFoundException(`Hábito con id ${id} no encontrado`);
-    this.habits.splice(idx, 1);
-    return { deleted: true };
-  }
-
-  // Registrar cumplimiento
-  trackHabit(id: string, trackData: { date: string; value?: number }) {
-    const habit = this.getHabitById(id);
-    habit.history = habit.history ?? [];
-    habit.history.push({ date: trackData.date, value: trackData.value });
-    habit.updatedAt = new Date();
-    return habit;
-  }
-
-  // Obtener historial
-  getHabitHistory(id: string) {
-    const habit = this.getHabitById(id);
-    return habit.history ?? [];
-  }
-
-  // Recordatorios
-  addReminder(id: string, reminder: { time: string; repeat: string }) {
-    const habit = this.getHabitById(id);
-    habit.reminders = habit.reminders ?? [];
-    habit.reminders.push(reminder);
-    habit.updatedAt = new Date();
-    return habit;
-  }
-
-  getReminders(id: string) {
-    const habit = this.getHabitById(id);
-    return habit.reminders ?? [];
-  }
-
-  deleteReminder(habitId: string, index: number) {
-    const habit = this.getHabitById(habitId);
-    if (!habit.reminders || index < 0 || index >= habit.reminders.length) {
-      throw new NotFoundException(`Recordatorio en índice ${index} no encontrado`);
+  // Eliminar hábito
+  async deleteHabit(id: string) {
+    const db: Db = await this.dbConnection.connect();  // Conectamos con la base de datos
+    const habitsCollection = db.collection('habits');
+    const result = await habitsCollection.deleteOne({ _id: new ObjectId(id) });
+    if (result.deletedCount === 0) {
+      throw new NotFoundException('Hábito no encontrado');
     }
-    habit.reminders.splice(index, 1);
-    habit.updatedAt = new Date();
-    return habit;
+    return { message: 'Hábito eliminado exitosamente' };
+  }
+
+  // Registrar progreso del hábito (track habit)
+  async trackHabit(id: string, data: any) {
+    const db: Db = await this.dbConnection.connect();  // Conectamos con la base de datos
+    const habitsCollection = db.collection('habits');
+    const result = await habitsCollection.updateOne(
+      { _id: new ObjectId(id) },
+      { $push: { history: data } }  // Añadir el historial del hábito
+    );
+    if (result.matchedCount === 0) {
+      throw new NotFoundException('Hábito no encontrado');
+    }
+    return this.getHabitById(id);  // Retorna el hábito actualizado con el historial
+  }
+
+  // Obtener historial del hábito
+  async getHabitHistory(id: string) {
+    const habit = await this.getHabitById(id);  // Usamos el método existente para obtener el hábito
+    return habit.history;  // Retorna solo el historial del hábito
+  }
+
+  // Agregar recordatorio
+  async addReminder(id: string, reminder: any) {
+    const db: Db = await this.dbConnection.connect();  // Conectamos con la base de datos
+    const habitsCollection = db.collection('habits');
+    const result = await habitsCollection.updateOne(
+      { _id: new ObjectId(id) },
+      { $push: { reminders: reminder } }  // Añadir un recordatorio al hábito
+    );
+    if (result.matchedCount === 0) {
+      throw new NotFoundException('Hábito no encontrado');
+    }
+    return this.getHabitById(id);  // Retorna el hábito con el recordatorio agregado
+  }
+
+  // Obtener recordatorios del hábito
+  async getReminders(id: string) {
+    const habit = await this.getHabitById(id);  // Usamos el método existente para obtener el hábito
+    return habit.reminders;  // Retorna solo los recordatorios del hábito
+  }
+
+  // Eliminar un recordatorio
+  async deleteReminder(id: string, reminderIndex: number) {
+    const db: Db = await this.dbConnection.connect();  // Conectamos con la base de datos
+    const habit = await this.getHabitById(id);
+    if (reminderIndex < 0 || reminderIndex >= habit.reminders.length) {
+      throw new NotFoundException('Recordatorio no encontrado');
+    }
+    habit.reminders.splice(reminderIndex, 1);
+    const habitsCollection = db.collection('habits');
+    const result = await habitsCollection.updateOne(
+      { _id: new ObjectId(id) },
+      { $set: { reminders: habit.reminders } }
+    );
+    if (result.matchedCount === 0) {
+      throw new NotFoundException('Hábito no encontrado');
+    }
+    return this.getHabitById(id);  // Retorna el hábito con el recordatorio eliminado
   }
 }
+

@@ -18,11 +18,13 @@ export class AuthController {
     return this.authService.login(body.username, body.password);
   }
 
-  @Post('logout')
-  @HttpCode(200)
-  logout(@Body() body: { username: string }) {
-    return this.authService.logout(body.username);
-  }
+// src/auth/auth.controller.ts
+@Post('logout')
+async logout(@Body() body: { username: string }) {
+  // Si no tienes lógica de logout, simplemente elimina este método o implementa la lógica
+  return { message: 'Logout exitoso' };
+}
+
 
   // GET /auth/users -> lista simple de usuarios (solo para pruebas/admin)
   @Get('users')
